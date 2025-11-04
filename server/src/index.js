@@ -2,91 +2,61 @@ import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
-import helmet from 'helmet';
-import compression from 'compression';
-import rateLimit from 'express-rate-limit';
 
-// Load environment variables
 dotenv.config();
 
-// Initialize Express app
 const app = express();
-const PORT = process.env.PORT || 5000;
-
-// Security middleware
-app.use(helmet({
-  crossOriginResourcePolicy: { policy: "cross-origin" }
-}));
-
-// Compression middleware
-app.use(compression());
-
-// Rate limiting
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // limit each IP to 100 requests per windowMs
-  message: {
-    success: false,
-    message: 'Too many requests from this IP, please try again later.'
-  }
-});
-app.use('/api/', limiter);
+const PORT = process.env.PORT || 10000;
 
 // CORS configuration
-const allowedOrigins = [
-  process.env.CLIENT_URL,
-  'https://your-frontend.vercel.app',
-  'http://localhost:5173',
-  'http://localhost:3000'
-].filter(Boolean);
-
 app.use(cors({
-  origin: function (origin, callback) {
-    // Allow requests with no origin (like mobile apps or curl requests)
-    if (!origin) return callback(null, true);
-    
-    if (allowedOrigins.indexOf(origin) === -1) {
-      const msg = 'The CORS policy for this site does not allow access from the specified Origin.';
-      return callback(new Error(msg), false);
-    }
-    return callback(null, true);
-  },
+  origin: [
+    'https://eventmovi.netlify.app', // Your Netlify frontend
+    'http://localhost:5173',
+    'http://localhost:3000',
+    'https://eventia-modern-event-management-platform.onrender.com'
+  ],
   credentials: true,
 }));
 
 app.use(express.json({ limit: '10mb' }));
 
-// Connect to MongoDB with production optimizations
-const connectDB = async () => {
-  try {
-    const conn = await mongoose.connect(
-      process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/eventia', 
-      {
-        dbName: 'eventia_db',
-        maxPoolSize: 10,
-        serverSelectionTimeoutMS: 5000,
-        socketTimeoutMS: 45000,
-      }
-    );
-    console.log("✅ MongoDB connected successfully to:", conn.connection.host);
-  } catch (error) {
-    console.error("❌ MongoDB connection failed:", error.message);
-    process.exit(1);
-  }
-};
+// ==================== ROUTES ====================
 
-connectDB();
+// Root endpoint
+app.get('/', (req, res) => {
+  res.json({
+    success: true,
+    message: '🚀 EVENTIA Backend API is running!',
+    version: '1.0.0',
+    timestamp: new Date().toISOString(),
+    environment: process.env.NODE_ENV,
+    frontend: 'https://eventmovi.netlify.app',
+    status: '🟢 Live with Mock Data',
+    endpoints: {
+      health: '/health',
+      api_info: '/api',
+      events: '/api/events',
+      event_detail: '/api/events/:id',
+      featured_events: '/api/events/featured',
+      payment: '/api/payment/create-session',
+      orders: '/api/orders',
+      ai_recommendations: '/api/ai/recommendations'
+    }
+  });
+});
 
-// Enhanced health check endpoint
+// Health check endpoint
 app.get('/health', (req, res) => {
   res.status(200).json({ 
     success: true, 
     message: '🚀 EVENTIA API is running successfully!',
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV || 'development',
-    database: mongoose.connection.readyState === 1 ? 'Connected' : 'Disconnected',
+    database: mongoose.connection.readyState === 1 ? 'Connected' : 'Mock Data Mode',
     version: '1.0.0',
-    uptime: process.uptime()
+    uptime: process.uptime(),
+    frontend: 'https://eventmovi.netlify.app'
   });
 });
 
@@ -96,7 +66,8 @@ app.get('/api', (req, res) => {
     success: true,
     message: 'Welcome to EVENTIA API',
     version: '1.0.0',
-    environment: process.env.NODE_ENV || 'development',
+    environment: process.env.NODE_ENV,
+    status: 'Live with Mock Data',
     endpoints: {
       health: '/health',
       events: '/api/events',
@@ -105,11 +76,14 @@ app.get('/api', (req, res) => {
       payment: '/api/payment/create-session',
       orders: '/api/orders',
       ai_recommendations: '/api/ai/recommendations'
-    }
+    },
+    documentation: 'All endpoints return mock data for demonstration'
   });
 });
 
-// Mock events endpoint (keep your existing data)
+// ==================== EVENTS ROUTES ====================
+
+// Get all events
 app.get('/api/events', (req, res) => {
   const mockEvents = [
     {
@@ -155,7 +129,11 @@ app.get('/api/events', (req, res) => {
       },
       status: 'published',
       images: [],
-      tags: ['music', 'festival', 'electronic']
+      tags: ['music', 'festival', 'electronic'],
+      organizer: {
+        name: 'Music Events Inc.',
+        rating: 4.8
+      }
     },
     {
       _id: '2',
@@ -201,96 +179,78 @@ app.get('/api/events', (req, res) => {
       },
       status: 'published',
       images: [],
-      tags: ['tech', 'conference', 'innovation']
+      tags: ['tech', 'conference', 'innovation'],
+      organizer: {
+        name: 'Tech Summit Org',
+        rating: 4.9
+      }
+    },
+    {
+      _id: '3',
+      title: 'Art & Wine Festival',
+      description: 'A sophisticated evening of fine art, wine tasting, and live music in a beautiful garden setting.',
+      category: 'arts',
+      type: 'in-person',
+      dateTime: {
+        start: '2024-05-20T18:00:00Z',
+        end: '2024-05-20T23:00:00Z'
+      },
+      location: {
+        venue: 'Botanical Gardens',
+        address: {
+          street: '789 Art Boulevard',
+          city: 'Los Angeles',
+          state: 'CA',
+          country: 'USA',
+          zipCode: '90210'
+        }
+      },
+      pricing: {
+        type: 'paid',
+        tickets: [
+          {
+            name: 'General Admission',
+            price: 65,
+            quantity: 150,
+            sold: 89
+          },
+          {
+            name: 'VIP Experience',
+            price: 120,
+            quantity: 30,
+            sold: 25
+          }
+        ]
+      },
+      capacity: {
+        total: 180,
+        available: 66
+      },
+      status: 'published',
+      images: [],
+      tags: ['art', 'wine', 'music', 'networking'],
+      organizer: {
+        name: 'Cultural Events LA',
+        rating: 4.7
+      }
     }
   ];
   
-  res.json({ success: true, data: mockEvents });
+  res.json({ 
+    success: true, 
+    data: mockEvents,
+    total: mockEvents.length,
+    message: 'Events retrieved successfully'
+  });
 });
 
-// Keep all your existing mock endpoints...
-// (Your existing /api/events/:id, /api/events/featured, /api/payment/create-session, etc.)
-
-// Mock event detail endpoint
-app.get('/api/events/:id', (req, res) => {
-  const eventId = req.params.id;
-  const mockEvent = {
-    _id: eventId,
-    title: 'Electronic Music Festival',
-    description: 'Experience the best electronic music artists from around the world in an unforgettable night of music and lights. This event features state-of-the-art sound systems, stunning visual effects, and performances by top DJs.',
-    category: 'music',
-    type: 'in-person',
-    dateTime: {
-      start: '2024-03-15T20:00:00Z',
-      end: '2024-03-16T02:00:00Z'
-    },
-    location: {
-      venue: 'Downtown Arena',
-      address: {
-        street: '123 Main Street',
-        city: 'New York',
-        state: 'NY',
-        country: 'USA',
-        zipCode: '10001'
-      }
-    },
-    pricing: {
-      type: 'paid',
-      tickets: [
-        {
-          name: 'General Admission',
-          price: 75,
-          quantity: 200,
-          sold: 45,
-          description: 'Standard entry to the festival'
-        },
-        {
-          name: 'VIP',
-          price: 150,
-          quantity: 50,
-          sold: 12,
-          description: 'VIP access with premium viewing area and complimentary drinks'
-        }
-      ]
-    },
-    capacity: {
-      total: 250,
-      available: 193
-    },
-    status: 'published',
-    images: [],
-    tags: ['music', 'festival', 'electronic'],
-    schedule: [
-      {
-        time: '2024-03-15T20:00:00Z',
-        title: 'Opening Ceremony',
-        description: 'Welcome and opening performances'
-      },
-      {
-        time: '2024-03-15T21:00:00Z',
-        title: 'Main Performances',
-        description: 'Featured artists take the stage'
-      }
-    ],
-    features: {
-      isFeatured: true,
-      hasFood: true,
-      hasDrinks: true,
-      isAccessible: true,
-      parkingAvailable: true
-    }
-  };
-  
-  res.json({ success: true, data: mockEvent });
-});
-
-// Mock featured events endpoint
+// Get featured events
 app.get('/api/events/featured', (req, res) => {
-  const mockEvents = [
+  const featuredEvents = [
     {
       _id: '1',
       title: 'Electronic Music Festival',
-      description: 'Experience the best electronic music artists',
+      description: 'Experience the best electronic music artists from around the world.',
       category: 'music',
       dateTime: {
         start: '2024-03-15T20:00:00Z'
@@ -309,12 +269,15 @@ app.get('/api/events/featured', (req, res) => {
             price: 75
           }
         ]
-      }
+      },
+      images: [],
+      isFeatured: true,
+      featuredDescription: 'Headline event of the season!'
     },
     {
       _id: '2',
       title: 'Tech Innovation Conference',
-      description: 'Join industry leaders and innovators',
+      description: 'Join industry leaders and innovators for cutting-edge discussions.',
       category: 'tech',
       dateTime: {
         start: '2024-04-10T09:00:00Z'
@@ -333,28 +296,168 @@ app.get('/api/events/featured', (req, res) => {
             price: 199
           }
         ]
-      }
+      },
+      images: [],
+      isFeatured: true,
+      featuredDescription: 'Network with tech pioneers'
     }
   ];
   
-  res.json({ success: true, data: mockEvents });
-});
-
-// Mock payment endpoint
-app.post('/api/payment/create-session', (req, res) => {
-  const { orderId } = req.body;
-  
-  // Return mock session for testing
-  res.json({
-    success: true,
-    sessionId: 'cs_test_mock_' + Date.now(),
-    url: `${process.env.CLIENT_URL || 'http://localhost:5173'}/payment/success?session_id=test_${Date.now()}`
+  res.json({ 
+    success: true, 
+    data: featuredEvents,
+    message: 'Featured events retrieved successfully'
   });
 });
 
-// Mock orders endpoint
+// Get single event by ID
+app.get('/api/events/:id', (req, res) => {
+  const eventId = req.params.id;
+  
+  const mockEvent = {
+    _id: eventId,
+    title: 'Electronic Music Festival',
+    description: 'Experience the best electronic music artists from around the world in an unforgettable night of music and lights. This event features state-of-the-art sound systems, stunning visual effects, and performances by top DJs from around the globe.',
+    category: 'music',
+    type: 'in-person',
+    dateTime: {
+      start: '2024-03-15T20:00:00Z',
+      end: '2024-03-16T02:00:00Z'
+    },
+    location: {
+      venue: 'Downtown Arena',
+      address: {
+        street: '123 Main Street',
+        city: 'New York',
+        state: 'NY',
+        country: 'USA',
+        zipCode: '10001'
+      },
+      coordinates: {
+        lat: 40.7128,
+        lng: -74.0060
+      }
+    },
+    pricing: {
+      type: 'paid',
+      tickets: [
+        {
+          name: 'General Admission',
+          price: 75,
+          quantity: 200,
+          sold: 45,
+          description: 'Standard entry to the festival with access to all main stages'
+        },
+        {
+          name: 'VIP',
+          price: 150,
+          quantity: 50,
+          sold: 12,
+          description: 'VIP access with premium viewing area, complimentary drinks, and private lounge'
+        },
+        {
+          name: 'VVIP',
+          price: 300,
+          quantity: 20,
+          sold: 5,
+          description: 'Ultimate experience with backstage access, meet & greet with artists'
+        }
+      ]
+    },
+    capacity: {
+      total: 270,
+      available: 208
+    },
+    status: 'published',
+    images: [
+      'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+      'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80'
+    ],
+    tags: ['music', 'festival', 'electronic', 'dance', 'live-performance'],
+    schedule: [
+      {
+        time: '2024-03-15T20:00:00Z',
+        title: 'Opening Ceremony',
+        description: 'Welcome and opening performances by local artists'
+      },
+      {
+        time: '2024-03-15T21:00:00Z',
+        title: 'Main Performances',
+        description: 'Featured artists take the stage'
+      },
+      {
+        time: '2024-03-15T23:00:00Z',
+        title: 'Headline Act',
+        description: 'International DJ performance'
+      },
+      {
+        time: '2024-03-16T01:00:00Z',
+        title: 'Closing Set',
+        description: 'Final performances and fireworks'
+      }
+    ],
+    features: {
+      isFeatured: true,
+      hasFood: true,
+      hasDrinks: true,
+      isAccessible: true,
+      parkingAvailable: true,
+      ageRestriction: '18+',
+      dressCode: 'Casual'
+    },
+    organizer: {
+      name: 'Music Events Inc.',
+      email: 'contact@musicevents.com',
+      phone: '+1-555-0123',
+      rating: 4.8,
+      totalEvents: 47
+    },
+    reviews: [
+      {
+        user: 'Alex Johnson',
+        rating: 5,
+        comment: 'Amazing atmosphere and great music! Will definitely come again.',
+        date: '2024-02-15T00:00:00Z'
+      },
+      {
+        user: 'Sarah Miller',
+        rating: 4,
+        comment: 'Well organized event. Sound quality was excellent.',
+        date: '2024-02-10T00:00:00Z'
+      }
+    ]
+  };
+  
+  res.json({ 
+    success: true, 
+    data: mockEvent,
+    message: 'Event details retrieved successfully'
+  });
+});
+
+// ==================== PAYMENT & ORDERS ROUTES ====================
+
+// Create payment session
+app.post('/api/payment/create-session', (req, res) => {
+  const { eventId, tickets, totalAmount, customerInfo } = req.body;
+  
+  // Mock payment session response
+  const mockSession = {
+    success: true,
+    sessionId: 'cs_test_mock_' + Date.now(),
+    url: `${process.env.CLIENT_URL || 'https://eventmovi.netlify.app'}/payment/success?session_id=test_${Date.now()}`,
+    orderId: 'order_' + Date.now(),
+    amount: totalAmount,
+    currency: 'usd',
+    status: 'pending'
+  };
+  
+  res.json(mockSession);
+});
+
+// Create order
 app.post('/api/orders', (req, res) => {
-  const { eventId, tickets, customerInfo } = req.body;
+  const { eventId, tickets, customerInfo, totalAmount } = req.body;
   
   // Create mock order
   const mockOrder = {
@@ -362,15 +465,22 @@ app.post('/api/orders', (req, res) => {
     eventId,
     tickets,
     customerInfo,
-    totalAmount: tickets.reduce((total, ticket) => total + (ticket.unitPrice * ticket.quantity), 0),
+    totalAmount: totalAmount || tickets.reduce((total, ticket) => total + (ticket.unitPrice * ticket.quantity), 0),
     paymentStatus: 'pending',
-    createdAt: new Date().toISOString()
+    orderStatus: 'confirmed',
+    createdAt: new Date().toISOString(),
+    orderNumber: 'EVT-' + Math.random().toString(36).substr(2, 9).toUpperCase()
   };
   
-  res.status(201).json({ success: true, data: mockOrder });
+  res.status(201).json({ 
+    success: true, 
+    data: mockOrder,
+    message: 'Order created successfully'
+  });
 });
 
-// Mock AI recommendations endpoint
+// ==================== AI RECOMMENDATIONS ROUTE ====================
+
 app.get('/api/ai/recommendations', (req, res) => {
   const { eventId } = req.query;
   
@@ -378,45 +488,72 @@ app.get('/api/ai/recommendations', (req, res) => {
     {
       _id: 'rec1',
       title: 'Summer Music Festival',
-      description: 'Outdoor music festival with multiple stages',
+      description: 'Outdoor music festival with multiple stages and food trucks',
       category: 'music',
-      similarity: 0.87
+      similarity: 0.87,
+      dateTime: { start: '2024-06-15T14:00:00Z' },
+      location: { venue: 'Central Park', address: { city: 'New York' } },
+      pricing: { tickets: [{ name: 'General Admission', price: 80 }] },
+      images: []
     },
     {
       _id: 'rec2',
-      title: 'DJ Workshop',
-      description: 'Learn mixing techniques from professional DJs',
+      title: 'DJ Workshop & Masterclass',
+      description: 'Learn mixing techniques from professional DJs with hands-on experience',
       category: 'workshop',
-      similarity: 0.76
+      similarity: 0.76,
+      dateTime: { start: '2024-04-05T11:00:00Z' },
+      location: { venue: 'Music Academy', address: { city: 'Brooklyn' } },
+      pricing: { tickets: [{ name: 'Workshop Pass', price: 45 }] },
+      images: []
+    },
+    {
+      _id: 'rec3',
+      title: 'Jazz Night Under the Stars',
+      description: 'Intimate jazz performance in a rooftop setting with city views',
+      category: 'music',
+      similarity: 0.69,
+      dateTime: { start: '2024-03-25T19:00:00Z' },
+      location: { venue: 'Skyline Rooftop', address: { city: 'New York' } },
+      pricing: { tickets: [{ name: 'General Admission', price: 60 }] },
+      images: []
     }
   ];
   
-  res.json({ success: true, data: mockRecommendations });
+  res.json({ 
+    success: true, 
+    data: mockRecommendations,
+    message: 'AI recommendations generated successfully'
+  });
 });
+
+// ==================== ERROR HANDLING ====================
 
 // 404 handler
 app.use('*', (req, res) => {
   res.status(404).json({
     success: false,
     message: `Route ${req.originalUrl} not found`,
-    suggestion: 'Check the /api endpoint for available routes'
+    suggestion: 'Check the /api endpoint for available routes',
+    availableEndpoints: [
+      'GET /',
+      'GET /health',
+      'GET /api',
+      'GET /api/events',
+      'GET /api/events/featured',
+      'GET /api/events/:id',
+      'POST /api/payment/create-session',
+      'POST /api/orders',
+      'GET /api/ai/recommendations'
+    ]
   });
 });
 
 // Global error handler
 app.use((err, req, res, next) => {
-  console.error('Error:', err.stack);
+  console.error('Server Error:', err.stack);
   
-  // Handle CORS errors
-  if (err.message.includes('CORS')) {
-    return res.status(403).json({
-      success: false,
-      message: 'CORS policy violation',
-      details: err.message
-    });
-  }
-  
-  res.status(500).json({
+  res.status(err.statusCode || 500).json({
     success: false,
     message: process.env.NODE_ENV === 'production' 
       ? 'Internal server error' 
@@ -425,35 +562,61 @@ app.use((err, req, res, next) => {
   });
 });
 
+// ==================== DATABASE & SERVER START ====================
+
+// MongoDB connection with graceful fallback
+const connectDB = async () => {
+  try {
+    if (process.env.MONGO_URI && !process.env.MONGO_URI.includes('localhost')) {
+      await mongoose.connect(process.env.MONGO_URI, {
+        useNewUrlParser: true,
+        useUnifiedTopology: true,
+      });
+      console.log("✅ MongoDB connected successfully");
+      return true;
+    } else {
+      console.log("🔄 Using mock data mode - MongoDB not configured");
+      return false;
+    }
+  } catch (error) {
+    console.log("🔄 Using mock data - MongoDB connection failed:", error.message);
+    return false;
+  }
+};
+
+// Start server
+const startServer = async () => {
+  const dbConnected = await connectDB();
+  
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`
+🎪 EVENTIA SERVER STARTED SUCCESSFULLY!
+📍 Port: ${PORT}
+🌐 Environment: ${process.env.NODE_ENV || 'development'}
+🗄️ Database: ${dbConnected ? '✅ Connected' : '🔄 Mock Data Mode'}
+🔗 Frontend: https://eventmovi.netlify.app
+📊 Health: https://eventia-modern-event-management-platform.onrender.com/health
+🚀 Server is ready to handle requests!
+    `);
+  });
+};
+
 // Graceful shutdown
 process.on('SIGINT', async () => {
   console.log('🛑 Shutting down server gracefully...');
   await mongoose.connection.close();
-  console.log('✅ MongoDB connection closed.');
+  console.log('✅ MongoDB connection closed');
   process.exit(0);
 });
 
 process.on('SIGTERM', async () => {
   console.log('🛑 Server termination signal received...');
   await mongoose.connection.close();
-  console.log('✅ MongoDB connection closed.');
+  console.log('✅ MongoDB connection closed');
   process.exit(0);
 });
 
-// Start server
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`
-  🎪 EVENTIA SERVER STARTED SUCCESSFULLY!
-  
-  📍 Port: ${PORT}
-  🌐 Environment: ${process.env.NODE_ENV || 'development'}
-  🗄️ Database: ${mongoose.connection.readyState === 1 ? '✅ Connected' : '❌ Disconnected'}
-  🔗 Client URL: ${process.env.CLIENT_URL || 'http://localhost:5173'}
-  📊 API Health: https://your-backend.onrender.com/health
-  📚 API Info: https://your-backend.onrender.com/api
-  
-  🚀 Server is ready to handle requests!
-  `);
-});
+// Start the server
+startServer();
 
 export default app;
