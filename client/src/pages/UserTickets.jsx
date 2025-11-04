@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Download, QrCode, Calendar, MapPin } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { LoadingSpinner } from '../components/ui/LoadingSpinner';
+import LoadingSpinner from "../components/ui/LoadingSpinner";
 
 const UserTickets = () => {
   const [tickets, setTickets] = useState([]);
